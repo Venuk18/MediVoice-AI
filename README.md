@@ -6,18 +6,32 @@
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/UI-React%2019-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Build-Vite-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
+[![Vite](https://img.shields.io/badge/Build-Vite%208-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
+[![Supabase](https://img.shields.io/badge/Database-Supabase%20PostgreSQL-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/)
+[![Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?logo=vercel&logoColor=white)](https://medi-voice-ai-fawn.vercel.app/)
 
-**[Open the live demo](https://medivoice-ai-ochre.vercel.app)** · **[View the GitHub repository](https://github.com/Venuk18/MediVoice)**
+## Live Demo
 
-MediVoice AI brings common hospital service workflows into one conversational web demo. Patients can find doctors, explore appointment availability, verify a synthetic lab-order status, and ask about insurance; staff have role-restricted operational workspaces. The assistant supports text and voice in English, Telugu, Hindi, Tamil, and Kannada, using a React and TypeScript frontend with a FastAPI backend.
+- **Live Application:** [https://medi-voice-ai-fawn.vercel.app/](https://medi-voice-ai-fawn.vercel.app/)
+- **Interactive API Docs:** [https://medi-voice-ai-fawn.vercel.app/docs](https://medi-voice-ai-fawn.vercel.app/docs)
+- **GitHub Repository:** [https://github.com/Venuk18/MediVoice-AI](https://github.com/Venuk18/MediVoice-AI)
+
+## Demo Video
+
+[![Watch the MediVoice AI Demo Video](https://img.youtube.com/vi/blbRTD21dF4/hqdefault.jpg)](https://youtu.be/blbRTD21dF4)
+
+**[Watch the Demo Video on YouTube](https://youtu.be/blbRTD21dF4)**
+
+MediVoice AI brings common hospital service workflows into one conversational web application. Patients can find doctors, check live appointment availability, book or look up appointments, verify a synthetic lab-order status, and ask about insurance; staff have role-restricted operational workspaces. The assistant supports text and voice in English, Telugu, Hindi, Tamil, and Kannada, using a React and TypeScript frontend with a FastAPI backend.
 
 > **Demo and data notice:** The project is built around synthetic hospital data. It is not an electronic medical record (EMR), diagnostic system, or production-ready patient identity platform. Do not submit real patient information.
 
-> **Current scope:** Features described below are implemented in the available repository unless marked **Roadmap**. Provider-backed behavior requires provider configuration and quota; local development can use the mock reasoning adapter.
+> **Current scope:** Features described below are implemented in this repository unless marked **Roadmap**. Live Gemini reasoning and Gnani speech require backend API keys; when absent, chat can fall back to the deterministic mock reasoning adapter and voice endpoints report provider-unavailable (`503`) cleanly.
 
 ## Contents
 
+- [Live Demo](#live-demo)
+- [Demo Video](#demo-video)
 - [Problem and approach](#problem-and-approach)
 - [Implemented features](#implemented-features)
 - [Screenshots](#screenshots)
@@ -125,17 +139,19 @@ Gemini and Gnani are optional external providers configured on the backend. In l
 | Area | Technologies used |
 |---|---|
 | Backend | Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, HTTPX |
-| Database | SQLite for local development and tests; PostgreSQL supported for deployment |
+| Database | SQLite for local development/tests and Docker volume persistence; Supabase PostgreSQL (`psycopg2-binary` + SQLAlchemy `NullPool` on Vercel) in production |
 | Frontend | React 19, TypeScript 7, Vite 8, Tailwind CSS 4, Motion, Lucide icons |
-| Reasoning | Gemini `generateContent` REST API or deterministic mock adapter |
-| Speech | Gnani Prisma speech-to-text and Gnani Timbre text-to-speech, with development/test fallback behavior |
-| Tests | pytest for backend; Node.js built-in test runner for frontend helper tests; TypeScript check and Vite production build |
-| Hosting | Vercel-compatible frontend configuration; FastAPI backend can be hosted on Render |
+| Reasoning | Gemini (`gemini-3.5-flash` via `generateContent` REST API) or deterministic `MockReasoningAdapter` fallback |
+| Speech | Gnani Prisma STT (`prisma-v3.0`) and Gnani Timbre TTS (`timbre-v3.0`), with browser-native 16kHz mono PCM16 WAV conversion (`audioFormat.ts`) |
+| Tests | `pytest` for backend; Node.js built-in test runner for frontend unit tests; `tsc --noEmit` and Vite production build |
+| Hosting | Unified Vercel deployment (`frontend/dist` SPA + `api/index.py` Python serverless FastAPI) with Supabase PostgreSQL; Docker Compose (`docker-compose.yml`) also included |
 
 ## Repository layout
 
 ```text
 .
+├── api/
+│   └── index.py                  # Vercel Python serverless ASGI wrapper exporting top-level FastAPI `app`
 ├── backend/
 │   ├── alembic/                  # Database migrations (0001 through 0004)
 │   ├── app/
@@ -162,8 +178,10 @@ Gemini and Gnani are optional external providers configured on the backend. In l
 │   ├── package.json
 │   └── vercel.json
 ├── src/                          # Root Vite entry shim importing the frontend app
-├── package.json                 # Root Vite wrapper package
-├── vercel.json                  # Root Vercel SPA rewrite/security headers
+├── docker-compose.yml            # Two-service Docker Compose setup (FastAPI/SQLite + Nginx/React)
+├── package.json                  # Root Vite wrapper package
+├── requirements.txt              # Lightweight runtime dependencies for Vercel Python serverless
+├── vercel.json                   # Root Vercel build, /api/* and /docs rewrites, SPA fallback & headers
 └── README.md
 ```
 
@@ -311,18 +329,19 @@ The allowlisted agent tools are `search_doctors`, `get_available_slots`, `book_a
 
 ## Voice processing
 
-The browser uploads audio to the backend; provider credentials remain server-side.
+The browser records patient speech and uploads it to the backend; provider credentials remain server-side.
 
-1. The voice route validates and reads the upload, then calls `GnaniPrismaSTT` to obtain a transcript and language metadata.
-2. The transcript is passed through the shared `ConversationManager` and the same restricted tool router as a text turn.
-3. When synthesis is requested, `GnaniTimbreTTS` speaks the assistant reply. `/voice/respond` returns text and an optional base64 audio payload; `/voice/synthesize` returns WAV bytes directly.
-4. The React voice panel plays returned audio and manages microphone/listening state. Text chat also has a Listen fallback that can synthesize a turn on demand.
+1. `MediVoiceVoicePanel.tsx` prefers provider-native `MediaRecorder` formats (`audio/wav`, `audio/ogg;codecs=opus`, `audio/mp4`) when supported, and for Chrome (`audio/webm;codecs=opus`) uses `audioFormat.ts` (`AudioContext.decodeAudioData` + `encodePcm16MonoWav`) to genuinely decode and resample audio in-browser to **16kHz mono 16-bit PCM WAV** before upload—avoiding server-side FFmpeg dependencies on Vercel.
+2. The backend `/api/v1/voice/respond` (or `/transcribe`) route calls `GnaniPrismaSTT` (`prisma-v3.0`) to obtain a transcript and language metadata.
+3. The transcript is passed through the shared `ConversationManager` and `RestrictedToolRouter`.
+4. While waiting on delayed turns, `WaitingAudioController` can play a cached localized acknowledgement phrase; when synthesis is requested for the reply, `GnaniTimbreTTS` (`timbre-v3.0`, default voice `Shivani`) generates WAV speech.
+5. If `GNANI_API_KEY` is missing, voice endpoints return HTTP `503` (`STT_PROVIDER_NOT_CONFIGURED` / `TTS_PROVIDER_NOT_CONFIGURED`) and the voice panel displays a clear provider-unavailable notice rather than playing fake audio.
 
-The default language set is English, Telugu, Hindi, Tamil, and Kannada. Local tests mock speech provider responses; live provider testing is optional and may use paid quota. Two lower-latency endpoints (`/voice/respond/text` and `/voice/synthesize/stream`) are explicitly marked experimental in the API.
+The default language set is English, Telugu, Hindi, Tamil, and Kannada. Local automated tests mock speech provider responses; live provider testing is optional and requires a configured `GNANI_API_KEY`. Two lower-latency endpoints (`/voice/respond/text` and `/voice/synthesize/stream`) are explicitly marked experimental in the API.
 
 ## HTTP API
 
-The health endpoint is `GET /`. All other application routes below are prefixed by `/api/v1`. Interactive schemas are available from `/docs` and `/openapi.json` when the backend is running. Authentication and role requirements are enforced by individual handlers; the table notes the main access behavior rather than replacing the OpenAPI contract.
+Health endpoints are `GET /` and `GET /api/v1/health` (database-aware readiness check). All other application routes below are prefixed by `/api/v1`. Interactive schemas are available from `/docs` and `/api/v1/openapi.json` when the backend is running. Authentication and role requirements are enforced by individual handlers; the table notes the main access behavior rather than replacing the OpenAPI contract.
 
 ### Agent and voice
 
@@ -431,7 +450,18 @@ Provider credentials are not required for the focused tests. Avoid running live 
 
 ## Deployment
 
-### Docker Compose (Recommended for quick demo)
+### Vercel + Supabase (Production Architecture)
+
+The repository is configured for a unified **Vercel** deployment backed by **Supabase PostgreSQL**:
+
+1. Import `https://github.com/Venuk18/MediVoice-AI` into Vercel with **Root Directory** set to `.` (repository root).
+2. Root [`vercel.json`](vercel.json) builds `frontend/` (`cd frontend && npm ci && npm run build` → `frontend/dist`), deploys [`api/index.py`](api/index.py) with root [`requirements.txt`](requirements.txt) and `backend/**`, rewrites `/api/(.*)` and `/docs*` to `/api/index.py`, and serves the React SPA for all other routes.
+3. Configure these environment variables in Vercel **Project Settings → Environment Variables** (never commit secrets):
+   - **Required:** `DATABASE_URL` (Supabase Session/Transaction Pooler PostgreSQL URL; `VERCEL=1` automatically enables SQLAlchemy `NullPool`), `ENVIRONMENT=production`, `MEDIVOICE_AUTH_SECRET` (strong random secret).
+   - **Recommended / Optional:** `AI_PROVIDER=auto`, `LLM_PROVIDER=auto`, `GEMINI_ENABLE_FALLBACK=true`, `GEMINI_API_KEY`, `GNANI_API_KEY`, `ENABLE_DEMO_STAFF_AUTH=true` (for synthetic staff demo workspaces). Leave `VITE_API_BASE_URL` unset so the frontend uses `/api/v1`.
+4. Run Alembic migrations (`alembic upgrade head`) and initial synthetic seeding (`python scripts/seed_data.py`) against Supabase once from a controlled environment (never on every serverless invocation).
+
+### Docker Compose (Local / Evaluator Quickstart)
 
 **Prerequisites:** Docker and Docker Compose v2 (no `.env` file or API keys required for startup).
 
