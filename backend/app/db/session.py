@@ -13,10 +13,12 @@ pool_kwargs = {}
 if db_url.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
 elif os.getenv("VERCEL") or os.getenv("DATABASE_POOL_MODE", "").strip().lower() == "null":
+    connect_args = {"connect_timeout": 8}
     pool_kwargs = {
         "poolclass": NullPool,
     }
 else:
+    connect_args = {"connect_timeout": 8}
     pool_kwargs = {
         "pool_size": int(os.getenv("DATABASE_POOL_SIZE", "20")),
         "max_overflow": int(os.getenv("DATABASE_MAX_OVERFLOW", "30")),

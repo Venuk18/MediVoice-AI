@@ -19,17 +19,35 @@ else:
 def normalize_database_url(url: str) -> str:
     """Normalizes database connection URLs for PostgreSQL and SQLite.
 
-    Render Managed PostgreSQL supplies connection URLs starting with 'postgres://',
-    which SQLAlchemy 2.0 rejects. This converts them to 'postgresql+psycopg2://'
-    to match the installed psycopg2 driver.
+    - Converts 'postgres://' and 'postgresql://' to 'postgresql+psycopg2://'.
+    - Strips unsupported Prisma/PgBouncer query params (e.g. 'pgbouncer=true')
+      that cause psycopg2 ProgrammingError.
+    - Ensures 'sslmode=require' for Supabase PostgreSQL URLs when omitted.
     """
     if not url:
         return url
     trimmed = url.strip()
     if trimmed.startswith("postgres://"):
-        return trimmed.replace("postgres://", "postgresql+psycopg2://", 1)
-    if trimmed.startswith("postgresql://") and not trimmed.startswith("postgresql+"):
-        return trimmed.replace("postgresql://", "postgresql+psycopg2://", 1)
+        trimmed = trimmed.replace("postgres://", "postgresql+psycopg2://", 1)
+    elif trimmed.startswith("postgresql://") and not trimmed.startswith("postgresql+"):
+        trimmed = trimmed.replace("postgresql://", "postgresql+psycopg2://", 1)
+
+    if trimmed.startswith("postgresql+psycopg2://") and ("?" in trimmed or "supabase." in trimmed):
+        from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+        parts = urlsplit(trimmed)
+        unsupported_params = {"pgbouncer", "connection_limit", "pool_timeout", "schema"}
+        query_items = [
+            (k, v)
+            for k, v in parse_qsl(parts.query, keep_blank_values=True)
+            if k.lower() not in unsupported_params
+        ]
+        if "supabase." in (parts.hostname or "").lower() and not any(
+            k.lower() == "sslmode" for k, _ in query_items
+        ):
+            query_items.append(("sslmode", "require"))
+        trimmed = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query_items), parts.fragment))
+
     return trimmed
 
 
