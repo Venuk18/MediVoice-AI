@@ -2,15 +2,20 @@ import os
 from typing import Generator
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.pool import NullPool
 from app.core.config import settings, normalize_database_url
 
 db_url = normalize_database_url(settings.DATABASE_URL)
 
-# Engine configuration for SQLite vs PostgreSQL connection pooling
+# Engine configuration for SQLite vs PostgreSQL (serverless NullPool vs pooled)
 connect_args = {}
 pool_kwargs = {}
 if db_url.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
+elif os.getenv("VERCEL") or os.getenv("DATABASE_POOL_MODE", "").strip().lower() == "null":
+    pool_kwargs = {
+        "poolclass": NullPool,
+    }
 else:
     pool_kwargs = {
         "pool_size": int(os.getenv("DATABASE_POOL_SIZE", "20")),

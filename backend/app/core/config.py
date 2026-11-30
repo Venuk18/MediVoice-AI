@@ -126,3 +126,10 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+for _vercel_host_var in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+    _host = (os.getenv(_vercel_host_var) or "").strip()
+    if _host:
+        _origin = _host if _host.startswith("http") else f"https://{_host}"
+        if _origin not in settings.BACKEND_CORS_ORIGINS:
+            settings.BACKEND_CORS_ORIGINS.append(_origin)

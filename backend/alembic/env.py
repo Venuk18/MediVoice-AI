@@ -36,7 +36,7 @@ if config.config_file_name is not None:
 
 # Set database URL dynamically from app settings if not overridden
 db_url = normalize_database_url(os.getenv("DATABASE_URL", settings.DATABASE_URL))
-config.set_main_option("sqlalchemy.url", db_url)
+config.set_main_option("sqlalchemy.url", db_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
 
