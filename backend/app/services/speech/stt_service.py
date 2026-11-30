@@ -348,12 +348,11 @@ class GnaniPrismaSTT:
             or os.getenv("TESTING", "").lower() in ("1", "true")
         )
 
-        is_production = (os.getenv("ENVIRONMENT") or getattr(settings, "ENVIRONMENT", "development")).strip().lower() in ("prod", "production")
         if not self.is_live_configured:
-            if is_production and not is_automated_test:
+            if not is_automated_test:
                 raise SpeechServiceError(
                     code="STT_PROVIDER_NOT_CONFIGURED",
-                    safe_message="Speech-to-text service is unconfigured in production. GNANI_API_KEY is required.",
+                    safe_message="Speech-to-text service is not configured. GNANI_API_KEY is required.",
                     status_code=503,
                 )
             return self._mock_transcribe(audio_bytes, gnani_lang)

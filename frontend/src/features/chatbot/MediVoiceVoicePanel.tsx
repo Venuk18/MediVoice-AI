@@ -14,7 +14,7 @@ import {
   PlaybackLifecycle,
 } from './turnCoordination';
 import { VoiceStartScreen, MicPermissionReadiness } from './VoiceStartScreen';
-import { VoiceConversationScreen, ActiveCallVoiceState } from './VoiceConversationScreen';
+import { VoiceConversationScreen, ActiveCallVoiceState, VoiceErrorKind } from './VoiceConversationScreen';
 import { AppointmentReadbackCard } from './AppointmentReadbackCard';
 import { BookingSuccessCard } from './BookingSuccessCard';
 import {
@@ -111,6 +111,8 @@ export const LOCALIZED_VOICE_FEEDBACK: Record<
     sttUnavailable: string;
     timeout: string;
     rateLimited: string;
+    providerUnavailable: string;
+    speechFailed: string;
     genericError: string;
   }
 > = {
@@ -118,9 +120,11 @@ export const LOCALIZED_VOICE_FEEDBACK: Record<
     silence: "I couldn't hear you. Please speak into your microphone.",
     tooShort: 'Speech was too brief. Please repeat your question.',
     unintelligible: "I couldn't clearly understand that. Could you please repeat?",
-    sttUnavailable: 'Speech recognition service is currently unavailable. Please try again or type.',
+    sttUnavailable: 'Speech transcription failed. Please try again or use text chat.',
     timeout: 'Voice request timed out. Please try speaking again.',
     rateLimited: 'Please wait a moment and speak again.',
+    providerUnavailable: 'Voice provider is not configured (GNANI_API_KEY missing). Please use text chat.',
+    speechFailed: 'Speech generation failed. You can read the response below or continue speaking.',
     genericError: 'Hospital voice service temporarily unavailable. You can retry or use text chat.',
   },
   te: {
@@ -130,6 +134,8 @@ export const LOCALIZED_VOICE_FEEDBACK: Record<
     sttUnavailable: 'స్పీచ్ గుర్తింపు సేవ ప్రస్తుతం అందుబాటులో లేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
     timeout: 'వాయిస్ ప్రాసెసింగ్ సమయం మించిపోయింది. దయచేసి మళ్ళీ మాట్లాడండి.',
     rateLimited: 'దయచేసి ఒక్క క్షణం ఆగి మళ్ళీ మాట్లాడండి.',
+    providerUnavailable: 'వాయిస్ ప్రొవైడర్ కాన్ఫిగర్ చేయబడలేదు (GNANI_API_KEY లేదు). దయచేసి టెక్స్ట్ చాట్ ఉపయోగించండి.',
+    speechFailed: 'వాయిస్ ఆడియో రూపొందించడం విఫలమైంది. దయచేసి క్రింది సమాధానాన్ని చదవండి.',
     genericError: 'వాయిస్ సేవ తాత్కాలికంగా అందుబాటులో లేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
   },
   hi: {
@@ -139,6 +145,8 @@ export const LOCALIZED_VOICE_FEEDBACK: Record<
     sttUnavailable: 'ध्वनि पहचान सेवा अभी उपलब्ध नहीं है। कृपया पुनः प्रयास करें।',
     timeout: 'अनुरोध का समय समाप्त हो गया। कृपया पुनः बोलें।',
     rateLimited: 'कृपया एक क्षण प्रतीक्षा करें और फिर से बोलें।',
+    providerUnavailable: 'वॉइस प्रदाता कॉन्फ़िगर नहीं है (GNANI_API_KEY अनुपस्थित)। कृपया टेक्स्ट चैट का उपयोग करें।',
+    speechFailed: 'वॉइस ऑडियो जनरेट नहीं हो सका। कृपया नीचे दिया उत्तर पढ़ें।',
     genericError: 'वॉयस सेवा अस्थायी रूप से अनुपलब्ध है। कृपया पुनः प्रयास करें या चैट का उपयोग करें।',
   },
   ta: {
@@ -148,6 +156,8 @@ export const LOCALIZED_VOICE_FEEDBACK: Record<
     sttUnavailable: 'குரல் அறிதல் சேவை தற்போது கிடைக்கவில்லை. மீண்டும் முயற்சிக்கவும்.',
     timeout: 'கோரிக்கையின் நேரம் முடிந்தது. தயவுசெய்து மீண்டும் பேசவும்.',
     rateLimited: 'தயவுசெய்து ஒரு கணம் காத்திருந்து மீண்டும் பேசவும்.',
+    providerUnavailable: 'குரல் சேவை கட்டமைக்கப்படவில்லை (GNANI_API_KEY இல்லை). உரை அரட்டையைப் பயன்படுத்தவும்.',
+    speechFailed: 'குரல் ஆடியோ உருவாக்கம் தோல்வியடைந்தது. கீழே உள்ள பதிலைப் படிக்கவும்.',
     genericError: 'குரல் சேவை தற்காலிகமாக கிடைக்கவில்லை. மீண்டும் முயற்சிக்கவும் அல்லது தட்டச்சு செய்யவும்.',
   },
   kn: {
@@ -157,6 +167,8 @@ export const LOCALIZED_VOICE_FEEDBACK: Record<
     sttUnavailable: 'ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಸೇವೆ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
     timeout: 'ವಾಯ್ಸ್ ವಿನಂತಿ ಸಮಯ ಮೀರಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಮಾತನಾಡಿ.',
     rateLimited: 'ದಯವಿಟ್ಟು ಒಂದು ಕ್ಷಣ ಕಾಯಿರಿ ಮತ್ತು ಮತ್ತೆ ಮಾತನಾಡಿ.',
+    providerUnavailable: 'ಧ್ವನಿ ಸೇವೆ ಕಾನ್ಫಿಗರ್ ಆಗಿಲ್ಲ (GNANI_API_KEY ಇಲ್ಲ). ದಯವಿಟ್ಟು ಟೆಕ್ಸ್ಟ್ ಚಾಟ್ ಬಳಸಿ.',
+    speechFailed: 'ಧ್ವನಿ ಆಡಿಯೋ ರಚಿಸಲು ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಕೆಳಗಿನ ಉತ್ತರವನ್ನು ಓದಿ.',
     genericError: 'ವಾಯ್ಸ್ ಸೇವೆ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   },
 };
@@ -252,6 +264,8 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [isSpeakerMuted, setIsSpeakerMuted] = useState<boolean>(false);
   const [micReadiness, setMicReadiness] = useState<MicPermissionReadiness>('prompt');
+  const [voiceProviderUnavailable, setVoiceProviderUnavailable] = useState<boolean>(false);
+  const [errorKind, setErrorKind] = useState<VoiceErrorKind>(null);
   const [activeDraft, setActiveDraft] = useState<BookingDraftState | null>(null);
   const [conversationStep, setConversationStep] = useState<string>('GREETING');
   const [requiresConfirmation, setRequiresConfirmation] = useState<boolean>(false);
@@ -399,6 +413,22 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
     isPatientSpeakingRef.current = false;
     setIsPatientSpeaking(false);
   }, [clearWaitingTimer]);
+
+  useEffect(() => {
+    let active = true;
+    void medivoiceApi
+      .getVoiceConfig()
+      .then((cfg) => {
+        if (!active) return;
+        setVoiceProviderUnavailable(!cfg.live_gnani_configured || !cfg.voice_enabled);
+      })
+      .catch(() => {
+        // Leave unknown until call start if backend config is temporarily unreachable.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Play audio safely with callback when playback finishes (resolves cleanly on interrupt)
   const playAudio = useCallback(
@@ -727,12 +757,15 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
           if (result.tts_error) {
             logVoiceEvent(correlationId, 'tts_error_handled', { error: result.tts_error });
             isSubmittingRef.current = false;
+            const ttsLangKey = activeLang === 'auto' ? (detectedTurnLangRef.current || 'en') : activeLang;
+            setErrorKind('speech_failed');
+            setErrorMessage(LOCALIZED_VOICE_FEEDBACK[ttsLangKey].speechFailed);
             if (!shouldResumeVoiceMode(isBookingCompleted)) {
               setVoiceState('idle');
               return;
             }
-            // Graceful pause: give the patient 2500ms to read the on-screen text before restarting listening
-            setVoiceState('idle');
+            // Keep response text visible and resume listening without claiming audio playback succeeded
+            setVoiceState('listening');
             restartTimerRef.current?.schedule(() => {
               if (isSessionActiveRef.current && epochGuardRef.current?.isCurrent(capturedEpoch)) {
                 logVoiceEvent(correlationId, 'listening_restart_after_tts_error');
@@ -769,13 +802,16 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
               }, 200);
             });
           } catch {
-            setVoiceState(isBookingCompleted ? 'idle' : 'assistant_speaking');
+            const ttsLangKey = activeLang === 'auto' ? (detectedTurnLangRef.current || 'en') : activeLang;
+            setErrorKind('speech_failed');
+            setErrorMessage(LOCALIZED_VOICE_FEEDBACK[ttsLangKey].speechFailed);
+            setVoiceState(isBookingCompleted ? 'idle' : 'listening');
             if (!isBookingCompleted) {
               restartTimerRef.current?.schedule(() => {
                 if (isSessionActiveRef.current && epochGuardRef.current?.isCurrent(capturedEpoch)) {
                   startListening();
                 }
-              }, 3000);
+              }, 2500);
             }
           }
         }
@@ -796,7 +832,19 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
           restartTimerRef.current?.schedule(() => {
             if (isSessionActiveRef.current && epochGuardRef.current?.isCurrent(capturedEpoch)) startListening();
           }, 1500);
-        } else if (err instanceof ApiError && err.status === 502) {
+        } else if (
+          err instanceof ApiError &&
+          (err.status === 503 || err.code === 'STT_PROVIDER_NOT_CONFIGURED' || err.code === 'TTS_PROVIDER_NOT_CONFIGURED')
+        ) {
+          setVoiceProviderUnavailable(true);
+          setErrorKind('provider_unavailable');
+          setVoiceState('service_unavailable');
+          setErrorMessage(
+            err.message ||
+              LOCALIZED_VOICE_FEEDBACK[activeLang === 'auto' ? (detectedTurnLangRef.current || 'en') : activeLang].providerUnavailable
+          );
+        } else if (err instanceof ApiError && (err.status === 502 || err.code === 'TRANSCRIPTION_FAILED' || err.code === 'PROVIDER_ERROR')) {
+          setErrorKind('transcription_failed');
           setVoiceState('service_unavailable');
           setErrorMessage(LOCALIZED_VOICE_FEEDBACK[activeLang === 'auto' ? (detectedTurnLangRef.current || 'en') : activeLang].sttUnavailable);
         } else if (err instanceof ApiError && err.status === 429) {
@@ -981,6 +1029,7 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
     setRecordingDuration(0);
     setVoiceState('listening');
     setErrorMessage(null);
+    setErrorKind(null);
     if (waveformCanvasRef.current) {
       drawIdleWaveform(waveformCanvasRef.current, CALL_WAVEFORM_OPTIONS);
     }
@@ -1056,6 +1105,7 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
     const initSessionEpoch = epochGuardRef.current!.advanceSession();
     setVoiceState('starting_conversation');
     setErrorMessage(null);
+    setErrorKind(null);
     setRecognizedTranscript('');
     setAssistantResponse('');
     isSessionActiveRef.current = true;
@@ -1065,6 +1115,22 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
     const tActivation = performance.now();
     milestonesRef.current = { voiceActivation: tActivation };
     logMilestone(1, 'Voice activation initiated');
+
+    try {
+      const cfg = await medivoiceApi.getVoiceConfig();
+      if (!cfg.live_gnani_configured || !cfg.voice_enabled) {
+        setVoiceProviderUnavailable(true);
+        setErrorKind('provider_unavailable');
+        setVoiceState('service_unavailable');
+        const langKey = selectedLanguage === 'auto' ? 'en' : selectedLanguage;
+        setErrorMessage(LOCALIZED_VOICE_FEEDBACK[langKey].providerUnavailable);
+        isSessionActiveRef.current = false;
+        return;
+      }
+      setVoiceProviderUnavailable(false);
+    } catch {
+      // If config check fails transiently, allow normal flow to attempt session and report exact API errors.
+    }
 
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1581,6 +1647,7 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
           onClose={onClose ? handleCloseVoice : undefined}
           micReadiness={micReadiness}
           wasCallEnded={voiceState === 'ended'}
+          voiceProviderUnavailable={voiceProviderUnavailable}
         />
       ) : (
         <VoiceConversationScreen
@@ -1601,6 +1668,7 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
           recognizedTranscript={recognizedTranscript}
           assistantResponse={assistantResponse}
           errorMessage={errorMessage}
+          errorKind={errorKind}
           selectedLanguage={selectedLanguage}
           detectedTurnLang={detectedTurnLang}
           isPlayingAudio={isPlayingAudio}

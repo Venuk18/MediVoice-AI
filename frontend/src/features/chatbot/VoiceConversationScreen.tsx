@@ -24,6 +24,12 @@ export type ActiveCallVoiceState =
   | 'permission_denied'
   | 'service_unavailable';
 
+export type VoiceErrorKind =
+  | 'provider_unavailable'
+  | 'transcription_failed'
+  | 'speech_failed'
+  | null;
+
 interface VoiceConversationScreenProps {
   voiceState: ActiveCallVoiceState;
   callDurationLabel: string;
@@ -42,6 +48,7 @@ interface VoiceConversationScreenProps {
   recognizedTranscript: string;
   assistantResponse: string;
   errorMessage: string | null;
+  errorKind?: VoiceErrorKind;
   selectedLanguage: VoiceLanguagePreference;
   detectedTurnLang: SupportedLanguage | null;
   isPlayingAudio: boolean;
@@ -67,6 +74,7 @@ export const VoiceConversationScreen: React.FC<VoiceConversationScreenProps> = (
   recognizedTranscript,
   assistantResponse,
   errorMessage,
+  errorKind = null,
   isPlayingAudio,
   hasReplayAudio,
   onReplayAudio,
@@ -83,7 +91,11 @@ export const VoiceConversationScreen: React.FC<VoiceConversationScreenProps> = (
       : voiceState === 'permission_denied'
       ? 'MIC BLOCKED'
       : voiceState === 'service_unavailable'
-      ? 'UNAVAILABLE'
+      ? errorKind === 'transcription_failed'
+        ? 'TRANSCRIPTION FAILED'
+        : errorKind === 'speech_failed'
+        ? 'SPEECH FAILED'
+        : 'UNAVAILABLE'
       : isMuted
       ? 'MUTED'
       : isPatientSpeaking
@@ -208,7 +220,13 @@ export const VoiceConversationScreen: React.FC<VoiceConversationScreenProps> = (
             <div className="relative z-10 bg-rose-500/15 border border-rose-400/35 rounded-2xl p-4 max-w-sm">
               <div className="flex items-center justify-center gap-2 text-rose-200 font-semibold text-sm mb-1">
                 <WifiOff className="w-4 h-4" />
-                <span>Voice Service Unavailable</span>
+                <span>
+                  {errorKind === 'transcription_failed'
+                    ? 'Transcription Failed'
+                    : errorKind === 'speech_failed'
+                    ? 'Speech Generation Failed'
+                    : 'Voice Provider Unavailable'}
+                </span>
               </div>
               <p className="text-xs text-rose-100/90 leading-relaxed">
                 {errorMessage || 'Unable to reach the voice service. Please retry or use text chat.'}

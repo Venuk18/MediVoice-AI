@@ -431,7 +431,26 @@ Provider credentials are not required for the focused tests. Avoid running live 
 
 ## Deployment
 
-The repository includes Vercel SPA rewrite configuration at the root and in `frontend/`; it does not include a Render Blueprint. Configure the services in their dashboards and keep credentials in provider-managed environment settings.
+### Docker Compose (Recommended for quick demo)
+
+**Prerequisites:** Docker and Docker Compose v2 (no `.env` file or API keys required for startup).
+
+Run the full stack (React/Nginx frontend + FastAPI/SQLite backend) with one command from the repository root:
+
+```bash
+docker compose up --build
+```
+
+- **Frontend UI:** `http://localhost:3000`
+- **Backend API & Docs (via Nginx proxy):** `http://localhost:3000/api/v1` · Swagger UI at `http://localhost:3000/docs`
+- **Database persistence:** SQLite is stored in the `medivoice_data` Docker volume (`/app/data/medivoice.db`); Alembic migrations (`alembic upgrade head`) and idempotent synthetic seeding (`python scripts/seed_data.py`) run automatically before Uvicorn starts.
+- **`.env.example` & missing API-key behavior:** No `.env` file is needed to start. By default `AI_PROVIDER=auto` and `GEMINI_ENABLE_FALLBACK=true`:
+  - Without `GEMINI_API_KEY`, text chat and hospital tools fall back to the deterministic `MockReasoningAdapter`.
+  - Without `GNANI_API_KEY`, the voice interface displays a clear provider-not-configured notice and speech endpoints return HTTP `503` instead of fake audio.
+- **Enabling live AI & voice:** Copy `.env.example` to `.env` (or export variables in your shell), set `GEMINI_API_KEY` and `GNANI_API_KEY`, and re-run `docker compose up --build`.
+- **Known limitations:** Live Gemini reasoning and live Gnani Prisma STT / Timbre TTS require valid external API credentials and network access; without them, only deterministic/mock chat reasoning and core hospital database workflows are active.
+
+The repository also includes Vercel SPA rewrite configuration at the root and in `frontend/`; it does not include a Render Blueprint. Configure the services in their dashboards and keep credentials in provider-managed environment settings.
 
 ### Render backend
 

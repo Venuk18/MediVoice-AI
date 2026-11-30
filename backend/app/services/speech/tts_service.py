@@ -387,12 +387,11 @@ class GnaniTimbreTTS:
             or os.getenv("TESTING", "").lower() in ("1", "true")
         )
 
-        is_production = (os.getenv("ENVIRONMENT") or getattr(settings, "ENVIRONMENT", "development")).strip().lower() in ("prod", "production")
         if not self.is_live_configured:
-            if is_production and not is_automated_test:
+            if not is_automated_test:
                 raise SpeechServiceError(
                     code="TTS_PROVIDER_NOT_CONFIGURED",
-                    safe_message="Text-to-speech service is unconfigured in production. GNANI_API_KEY is required.",
+                    safe_message="Text-to-speech service is not configured. GNANI_API_KEY is required.",
                     status_code=503,
                 )
             word_count = len(cleaned_text.split())
@@ -513,7 +512,8 @@ class GnaniTimbreTTS:
                 )
 
             content = response.content
-            if not content or len(content) < 44:
+            resp_ct = (response.headers.get("content-type") or "").lower()
+            if resp_ct.startswith("application/json") or resp_ct.startswith("text/") or not content or len(content) < 44:
                 raise SpeechServiceError(
                     code="INVALID_PROVIDER_RESPONSE",
                     safe_message="Gnani Timbre TTS returned invalid or empty audio payload.",

@@ -19,6 +19,7 @@ interface VoiceStartScreenProps {
   onClose?: () => void;
   micReadiness: MicPermissionReadiness;
   wasCallEnded?: boolean;
+  voiceProviderUnavailable?: boolean;
 }
 
 const STATIC_WAVE_BARS = [14, 24, 34, 22, 30];
@@ -31,6 +32,7 @@ export const VoiceStartScreen: React.FC<VoiceStartScreenProps> = ({
   onClose,
   micReadiness,
   wasCallEnded = false,
+  voiceProviderUnavailable = false,
 }) => {
   // Display the 5 primary hospital languages prominently in the reference order
   const primaryLanguages = languages.filter((l) => l.code !== 'auto');
@@ -160,7 +162,14 @@ export const VoiceStartScreen: React.FC<VoiceStartScreenProps> = ({
 
         {/* Microphone Permission Readiness State */}
         <div className="flex items-center justify-center gap-1.5 text-[11px] text-white/70">
-          {micReadiness === 'denied' ? (
+          {voiceProviderUnavailable ? (
+            <>
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span className="text-amber-200">
+                Voice provider not configured (GNANI_API_KEY missing) — text chat remains available
+              </span>
+            </>
+          ) : micReadiness === 'denied' ? (
             <>
               <ShieldAlert className="w-3.5 h-3.5 text-rose-300 shrink-0" />
               <span className="text-rose-200">

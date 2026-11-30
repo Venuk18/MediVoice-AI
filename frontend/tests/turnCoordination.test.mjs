@@ -216,3 +216,30 @@ test('MediVoiceVoicePanel: 429 recovery branch and cleanup recorder suppression 
   assert.match(panelSource, /rateLimited\);\s*setVoiceState\('listening'\);\s*restartTimerRef\.current\?\.schedule/);
   assert.match(panelSource, /if \(mediaRecorderRef\.current && mediaRecorderRef\.current\.state !== 'inactive'\)\s*\{\s*suppressRecorderSubmitRef\.current = true;/);
 });
+
+test('MediVoiceVoicePanel + Screens: unavailable voice provider & speech failure do not claim speaking', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const panelSource = fs.readFileSync(
+    path.resolve(import.meta.dirname, '../src/features/chatbot/MediVoiceVoicePanel.tsx'),
+    'utf8'
+  );
+  const startScreenSource = fs.readFileSync(
+    path.resolve(import.meta.dirname, '../src/features/chatbot/VoiceStartScreen.tsx'),
+    'utf8'
+  );
+  const convScreenSource = fs.readFileSync(
+    path.resolve(import.meta.dirname, '../src/features/chatbot/VoiceConversationScreen.tsx'),
+    'utf8'
+  );
+
+  assert.match(panelSource, /medivoiceApi\.getVoiceConfig\(\)/);
+  assert.match(panelSource, /!cfg\.live_gnani_configured \|\| !cfg\.voice_enabled/);
+  assert.match(panelSource, /setErrorKind\('provider_unavailable'\)/);
+  assert.match(panelSource, /setErrorKind\('speech_failed'\)/);
+  assert.match(panelSource, /setErrorKind\('transcription_failed'\)/);
+  assert.match(startScreenSource, /voiceProviderUnavailable/);
+  assert.match(convScreenSource, /Transcription Failed/);
+  assert.match(convScreenSource, /Speech Generation Failed/);
+  assert.match(convScreenSource, /Voice Provider Unavailable/);
+});
