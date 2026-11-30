@@ -1,3 +1,4 @@
+import { getVoiceUploadFilename } from '../features/chatbot/audioFormat';
 import {
   AgentConfigRead,
   AppointmentCreatePayload,
@@ -623,7 +624,7 @@ export const medivoiceApi = {
 
   transcribeAudio(audioBlob: Blob, language?: string): Promise<VoiceTranscribeResponse> {
     const formData = new FormData();
-    formData.append('file', audioBlob, 'patient_recording.wav');
+    formData.append('file', audioBlob, getVoiceUploadFilename(audioBlob.type));
     if (language) formData.append('language', language);
     return requestMultipart<VoiceTranscribeResponse>('/voice/transcribe', formData);
   },
@@ -647,9 +648,7 @@ export const medivoiceApi = {
     } = {}
   ): Promise<VoiceTurnResponse> {
     const formData = new FormData();
-    const isWebm = audioBlob.type.includes('webm');
-    const isOgg = audioBlob.type.includes('ogg');
-    const filename = isWebm ? 'patient_recording.webm' : isOgg ? 'patient_recording.ogg' : 'patient_recording.wav';
+    const filename = getVoiceUploadFilename(audioBlob.type);
     formData.append('file', audioBlob, filename);
     if (params.sessionId) formData.append('session_id', params.sessionId);
     if (params.patientReference) formData.append('patient_reference', params.patientReference);

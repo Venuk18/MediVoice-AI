@@ -13,6 +13,10 @@ import {
   RestartTimerManager,
   PlaybackLifecycle,
 } from './turnCoordination';
+import {
+  ensureSupportedVoiceBlob,
+  selectPreferredRecordingMimeType,
+} from './audioFormat';
 import { VoiceStartScreen, MicPermissionReadiness } from './VoiceStartScreen';
 import { VoiceConversationScreen, ActiveCallVoiceState, VoiceErrorKind } from './VoiceConversationScreen';
 import { AppointmentReadbackCard } from './AppointmentReadbackCard';
@@ -530,6 +534,26 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
         return;
       }
 
+      let uploadBlob: Blob;
+      try {
+        uploadBlob = await ensureSupportedVoiceBlob(audioBlob);
+        if (!isSessionActiveRef.current) return;
+      } catch (convErr) {
+        if (!isSessionActiveRef.current) return;
+        console.error('Browser audio conversion error:', convErr);
+        setErrorKind('transcription_failed');
+        setErrorMessage('Recorded audio format could not be converted to WAV. Please try speaking again.');
+        setVoiceState('listening');
+        isSubmittingRef.current = false;
+        const convEpoch = epochGuardRef.current!.capture();
+        restartTimerRef.current?.schedule(() => {
+          if (isSessionActiveRef.current && epochGuardRef.current?.isCurrent(convEpoch)) {
+            startListening();
+          }
+        }, 1500);
+        return;
+      }
+
       setVoiceState('processing_speech');
       setErrorMessage(null);
       clearWaitingTimer();
@@ -564,7 +588,7 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
         } catch { /* experimental path remains disabled if storage is unavailable */ }
         const uploadStart = performance.now();
         logVoiceDiagnostic(correlationId, 'frontend_request_submission_ms', uploadStart - speechEndTime);
-        const result = await medivoiceApi.sendVoiceTurn(audioBlob, {
+        const result = await medivoiceApi.sendVoiceTurn(uploadBlob, {
           sessionId,
           patientReference,
           language: activeLang,
@@ -1043,18 +1067,14 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
     // Start Audio Visualizer and Time-Domain RMS Voice Activity Detection (VAD)
     startAudioVisualizerAndVad(stream);
 
-    // Determine supported mime type for MediaRecorder
-    let mimeType = 'audio/webm';
-    if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
-      mimeType = 'audio/webm;codecs=opus';
-    } else if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) {
-      mimeType = 'audio/ogg;codecs=opus';
-    } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
-      mimeType = 'audio/mp4';
-    }
+    // Prefer provider-supported MIME types (ogg/mp4/wav) before webm fallback
+    const mimeType = selectPreferredRecordingMimeType((t) => MediaRecorder.isTypeSupported(t));
 
     try {
-      const mediaRecorder = new MediaRecorder(stream, { mimeType });
+      const mediaRecorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+      const effectiveMimeType = mediaRecorder.mimeType || mimeType || 'audio/webm';
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
 
@@ -1070,7 +1090,7 @@ export const MediVoiceVoicePanel: React.FC<MediVoiceVoicePanelProps> = ({
           return;
         }
         logVoiceDiagnostic(turnCorrelationIdRef.current, 'audio_finalization_ms', performance.now() - speechEndTimeRef.current);
-        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
+        const audioBlob = new Blob(audioChunksRef.current, { type: effectiveMimeType });
         if (isSessionActiveRef.current) {
           void handleAudioCaptured(audioBlob);
         }

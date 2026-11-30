@@ -97,6 +97,24 @@ def map_to_internal_language(gnani_lang: Optional[str]) -> Optional[str]:
     return INTERNAL_LANG_MAP.get(clean, None)
 
 
+def _fallback_supported_audio(content_type: Optional[str]) -> Optional[Tuple[str, str]]:
+    """Returns (filename, mime_type) for provider-supported non-WAV formats without FFmpeg."""
+    ct = (content_type or "").split(";")[0].strip().lower()
+    if "ogg" in ct:
+        return "patient_recording.ogg", "audio/ogg"
+    if "mp4" in ct or "m4a" in ct:
+        return "patient_recording.m4a", "audio/mp4"
+    if "aac" in ct:
+        return "patient_recording.aac", "audio/aac"
+    if "flac" in ct:
+        return "patient_recording.flac", "audio/flac"
+    if "mpeg" in ct or "mp3" in ct:
+        return "patient_recording.mp3", "audio/mpeg"
+    if "wav" in ct:
+        return "patient_recording.wav", "audio/wav"
+    return None
+
+
 def convert_audio_to_wav(audio_bytes: bytes, content_type: Optional[str] = None) -> Tuple[bytes, str, str]:
     """
     Ensures audio is in 16kHz mono 16-bit PCM WAV format.
@@ -112,8 +130,17 @@ def convert_audio_to_wav(audio_bytes: bytes, content_type: Optional[str] = None)
         ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
     except Exception as exc:
         logger.warning("imageio_ffmpeg not available: %s", exc)
-        safe_name = "audio.wav" if (content_type and "wav" in content_type) else "audio.webm"
-        return audio_bytes, safe_name, content_type or "audio/wav"
+        supported = _fallback_supported_audio(content_type)
+        if supported is not None:
+            return audio_bytes, supported[0], supported[1]
+        raise SpeechServiceError(
+            code="UNSUPPORTED_AUDIO_FORMAT",
+            safe_message=(
+                "WebM audio cannot be transcoded on this server without FFmpeg. "
+                "Supported formats: wav, ogg, m4a, aac, flac, mp3."
+            ),
+            status_code=415,
+        ) from exc
 
     import subprocess
     cmd = [
